@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>菜谱管家</title>
+  <style>
+    :root {
+      --bg: #f8f5f1;
+      --surface: #ffffff;
+      --surface-hover: #faf8f5;
+      --border: #e8e0d6;
+      --border-light: #f0ebe4;
+      --text: #2c2420;
+      --text-secondary: #7a6e64;
+      --text-muted: #a89e94;
+      --primary: #c4553a;
+      --primary-hover: #a8442d;
+      --primary-light: #fdf0ed;
+      --primary-bg: #fef7f5;
+      --green: #4a8c5c;
+      --green-light: #edf7f0;
+      --orange: #c47a2a;
+      --orange-light: #fef8ed;
+      --shadow-sm: 0 1px 3px rgba(44,36,32,0.06);
+      --shadow-md: 0 4px 12px rgba(44,36,32,0.08);
+      --shadow-lg: 0 8px 24px rgba(44,36,32,0.12);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* Layout */
+    .app { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+
+    /* Header */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 0; border-bottom: 1px solid var(--border-light);
+      position: sticky; top: 0; background: var(--bg); z-index: 100;
+    }
+    .header-title { font-size: 22px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .header-title span { font-size: 26px; }
+    .header-actions { display: flex; gap: 8px; }
+
+    /* Nav tabs */
+    .nav { display: flex; gap: 4px; padding: 12px 0; }
+    .nav-btn {
+      padding: 8px 18px; border: none; background: transparent;
+      color: var(--text-secondary); font-size: 15px; font-weight: 500;
+      cursor: pointer; border-radius: 20px; transition: all 0.2s;
+    }
+    .nav-btn:hover { background: var(--surface); color: var(--text); }
+    .nav-btn.active { background: var(--primary); color: white; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border: none; border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-hover); transform: translateY(-1px); }
+    .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text-secondary); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); }
+    .btn-ghost:hover { background: var(--surface); color: var(--text); }
+    .btn-danger { background: transparent; color: var(--primary); }
+    .btn-danger:hover { background: var(--primary-light); }
+    .btn-sm { padding: 5px 10px; font-size: 13px; }
+    .btn-icon { padding: 6px; border-radius: 8px; }
+
+    /* Page */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 20px;
+      box-shadow: var(--shadow-sm); transition: all 0.2s;
+    }
+    .card:hover { box-shadow: var(--shadow-md); }
+
+    /* Recipe grid */
+    .recipe-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px; margin-top: 16px;
+    }
+    .recipe-card { cursor: pointer; position: relative; }
+    .recipe-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+    .recipe-card .recipe-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+    .recipe-card .recipe-meta {
+      display: flex; gap: 12px; font-size: 13px; color: var(--text-muted); margin-bottom: 10px;
+    }
+    .recipe-card .recipe-meta .tag {
+      padding: 2px 8px; border-radius: 10px; font-size: 12px;
+    }
+    .tag-easy { background: var(--green-light); color: var(--green); }
+    .tag-medium { background: var(--orange-light); color: var(--orange); }
+    .tag-hard { background: var(--primary-light); color: var(--primary); }
+    .recipe-card .recipe-steps-preview {
+      font-size: 13px; color: var(--text-secondary);
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .recipe-card .recipe-actions {
+      position: absolute; top: 12px; right: 12px;
+      display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s;
+    }
+    .recipe-card:hover .recipe-actions { opacity: 1; }
+
+    @media (hover: none) {
+      .recipe-card .recipe-actions { opacity: 1; }
+    }
+
+    /* Import section */
+    .import-section { margin-top: 16px; }
+    .import-box {
+      background: var(--surface); border: 2px dashed var(--border);
+      border-radius: var(--radius); padding: 32px; text-align: center;
+      transition: all 0.3s;
+    }
+    .import-box.dragging { border-color: var(--primary); background: var(--primary-bg); }
+    .import-box h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+    .import-box p { color: var(--text-muted); font-size: 14px; margin-bottom: 16px; }
+
+    .input-group { margin-bottom: 16px; text-align: left; }
+    .input-group label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: var(--text-secondary); margin-bottom: 6px;
+    }
+    .input-group input, .input-group textarea, .input-group select {
+      width: 100%; padding: 10px 14px; border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm); font-size: 14px; font-family: inherit;
+      background: var(--bg); color: var(--text); transition: border-color 0.2s;
+    }
+    .input-group input:focus, .input-group textarea:focus, .input-group select:focus {
+      outline: none; border-color: var(--primary);
+    }
+    .input-group textarea { min-height: 120px; resize: vertical; }
+
+    .row { display: flex; gap: 12px; }
+    .row > * { flex: 1; }
+
+    /* Template list */
+    .template-list { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .template-card { display: flex; align-items: flex-start; justify-content: space-between; }
+    .template-card .template-name { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .template-card .template-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+    .template-card .step-chip {
+      padding: 3px 10px; background: var(--primary-light); color: var(--primary);
+      border-radius: 12px; font-size: 12px; font-weight: 500;
+    }
+    .template-card .template-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+    /* Recipe detail */
+    .recipe-detail { margin-top: 16px; }
+    .recipe-detail .detail-header {
+      display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;
+    }
+    .recipe-detail .detail-title { font-size: 24px; font-weight: 700; }
+    .recipe-detail .detail-meta { display: flex; gap: 12px; margin-top: 8px; }
+    .detail-section { margin-bottom: 24px; }
+    .detail-section h3 { font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+    .ingredients-list { list-style: none; }
+    .ingredients-list li {
+      padding: 8px 12px; border-bottom: 1px solid var(--border-light);
+      font-size: 14px; display: flex; align-items: center; gap: 8px;
+    }
+    .ingredients-list li::before { content: ''; width: 6px; height: 6px; background: var(--primary); border-radius: 50%; flex-shrink: 0; }
+    .step-item {
+      display: flex; gap: 16px; padding: 16px 0;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .step-number {
+      width: 32px; height: 32px; background: var(--primary);
+      color: white; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 700; flex-shrink: 0;
+    }
+    .step-content { flex: 1; }
+    .step-content .step-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .step-content .step-desc { font-size: 14px; color: var(--text-secondary); }
+    .tips-box {
+      background: var(--orange-light); border-radius: var(--radius-sm);
+      padding: 16px; font-size: 14px; color: var(--orange);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      z-index: 200; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius);
+      width: 100%; max-width: 600px; max-height: 85vh; overflow-y: auto;
+      padding: 24px; box-shadow: var(--shadow-lg);
+    }
+    .modal h2 { font-size: 20px; font-weight: 700; margin-bottom: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+    /* Settings */
+    .settings-section { margin-top: 16px; }
+    .settings-section .card { max-width: 600px; }
+    .settings-section h3 { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+    .setting-item { margin-bottom: 16px; }
+    .setting-item label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: var(--text-secondary); margin-bottom: 6px;
+    }
+    .setting-item .hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Loading */
+    .loading {
+      display: flex; align-items: center; justify-content: center;
+      padding: 40px; color: var(--text-muted);
+    }
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid var(--border);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin-right: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Empty state */
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+    .empty-state h3 { color: var(--text-secondary); margin-bottom: 8px; }
+
+    /* Toast */
+    .toast-container { position: fixed; top: 20px; right: 20px; z-index: 300; }
+    .toast {
+      padding: 12px 20px; background: var(--text); color: white;
+      border-radius: var(--radius-sm); font-size: 14px;
+      box-shadow: var(--shadow-lg); margin-bottom: 8px;
+      animation: slideIn 0.3s ease;
+    }
+    .toast.error { background: var(--primary); }
+    .toast.success { background: var(--green); }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    /* Template edit steps */
+    .step-edit-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .step-edit-item { display: flex; gap: 8px; align-items: center; }
+    .step-edit-item input { flex: 1; }
+    .step-edit-item .btn-icon { color: var(--primary); }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .recipe-grid { grid-template-columns: 1fr; }
+      .row { flex-direction: column; }
+      .header { padding: 12px 0; }
+      .header-title { font-size: 18px; }
+      .recipe-card .recipe-actions .btn-icon {
+        min-width: 36px; min-height: 36px;
+        display: flex; align-items: center; justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-title"><span>&#127859;</span> 菜谱管家</div>
+      <div class="header-actions">
+        <button class="btn btn-primary" onclick="showImportModal()">+ 导入菜谱</button>
+      </div>
+    </header>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-page="recipes" onclick="switchPage('recipes')">我的菜谱</button>
+      <button class="nav-btn" data-page="import" onclick="switchPage('import')">导入</button>
+      <button class="nav-btn" data-page="templates" onclick="switchPage('templates')">模板管理</button>
+      <button class="nav-btn" data-page="settings" onclick="switchPage('settings')">设置</button>
+    </nav>
+
+    <!-- Recipes page -->
+    <div class="page active" id="page-recipes">
+      <div id="recipe-list"></div>
+    </div>
+
+    <!-- Recipe detail page -->
+    <div class="page" id="page-detail"></div>
+
+    <!-- Import page -->
+    <div class="page" id="page-import">
+      <div class="import-section">
+        <div class="import-box" id="importBox">
+          <h3>从链接或文本导入菜谱</h3>
+          <p>粘贴小红书、抖音等平台的文章链接，或直接粘贴文本内容</p>
+          <div class="input-group">
+            <label>文章链接</label>
+            <input type="text" id="importUrl" placeholder="https://www.xiaohongshu.com/...">
+          </div>
+          <div style="text-align:center;color:var(--text-muted);font-size:13px;margin:8px 0">或</div>
+          <div class="input-group">
+            <label>粘贴文本内容</label>
+            <textarea id="importText" placeholder="直接粘贴文章的完整内容..."></textarea>
+          </div>
+          <div class="input-group" style="max-width:300px;margin:0 auto;">
+            <label>使用模板</label>
+            <select id="importTemplate">
+              <option value="">默认模板</option>
+            </select>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" onclick="parseContent()" id="parseBtn">
+              AI 智能解析
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Templates page -->
+    <div class="page" id="page-templates">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;">
+        <h2 style="font-size:20px;">菜谱模板</h2>
+        <button class="btn btn-outline" onclick="showTemplateModal()">+ 新建模板</button>
+      </div>
+      <div class="template-list" id="templateList"></div>
+    </div>
+
+    <!-- Settings page -->
+    <div class="page" id="page-settings">
+      <div class="settings-section">
+        <div class="card">
+          <h3>AI 配置</h3>
+          <div class="setting-item">
+            <label>API Key</label>
+            <input type="password" id="settingApiKey" placeholder="sk-...">
+            <div class="hint">用于调用大模型解析菜谱内容</div>
+          </div>
+          <div class="setting-item">
+            <label>API Base URL (可选)</label>
+            <input type="text" id="settingBaseUrl" placeholder="https://api.openai.com/v1">
+            <div class="hint">默认使用 OpenAI 官方地址，支持自定义中转地址</div>
+          </div>
+          <div class="setting-item">
+            <label>模型</label>
+            <input type="text" id="settingModel" placeholder="gpt-4o-mini">
+            <div class="hint">推荐 gpt-4o-mini，也支持其他兼容模型</div>
+          </div>
+          <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import result modal -->
+  <div class="modal-overlay" id="importResultModal">
+    <div class="modal" style="max-width:700px;">
+      <h2>AI 解析结果</h2>
+      <div id="importResultContent"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('importResultModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveParsedRecipe()">保存菜谱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Template edit modal -->
+  <div class="modal-overlay" id="templateModal">
+    <div class="modal">
+      <h2 id="templateModalTitle">新建模板</h2>
+      <div class="input-group">
+        <label>模板名称</label>
+        <input type="text" id="templateName" placeholder="例：标准菜谱模板">
+      </div>
+      <div class="input-group">
+        <label>模板步骤</label>
+        <div class="step-edit-list" id="templateStepsEdit"></div>
+        <button class="btn btn-outline btn-sm" onclick="addTemplateStep()">+ 添加步骤</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('templateModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveTemplate()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recipe edit modal -->
+  <div class="modal-overlay" id="recipeEditModal">
+    <div class="modal" style="max-width:700px;">
+      <h2>编辑菜谱</h2>
+      <div id="recipeEditContent"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('recipeEditModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveRecipeEdit()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    // ---- State ----
+    let recipes = [];
+    let templates = [];
+    let parsedRecipe = null;
+    let editingTemplateId = null;
+    let editingRecipe = null;
+
+    // ---- API ----
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json' },
+        ...opts,
+        body: opts.body ? JSON.stringify(opts.body) : undefined
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    // ---- Toast ----
+    function toast(msg, type = '') {
+      const el = document.createElement('div');
+      el.className = 'toast ' + type;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // ---- Navigation ----
+    function switchPage(page) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const el = document.getElementById('page-' + page);
+      if (el) el.classList.add('active');
+      document.querySelector(`.nav-btn[data-page="${page}"]`)?.classList.add('active');
+      if (page === 'recipes') loadRecipes();
+      if (page === 'templates') loadTemplates();
+      if (page === 'settings') loadSettings();
+      if (page === 'import') loadTemplateOptions();
+    }
+
+    function showPage(pageId, html) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      const el = document.getElementById(pageId);
+      el.innerHTML = html;
+      el.classList.add('active');
+    }
+
+    // ---- Recipes ----
+    async function loadRecipes() {
+      try {
+        recipes = await api('/api/recipes');
+        renderRecipes();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function renderRecipes() {
+      const container = document.getElementById('recipe-list');
+      if (!recipes.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="icon">&#127858;</div>
+            <h3>还没有菜谱</h3>
+            <p>点击「导入菜谱」从链接或文本开始</p>
+          </div>`;
+        return;
+      }
+      container.innerHTML = `<div class="recipe-grid">
+        ${recipes.map(r => `
+          <div class="card recipe-card" onclick="viewRecipe(${r.id})">
+            <div class="recipe-actions">
+              <button class="btn btn-icon btn-ghost" onclick="event.stopPropagation();editRecipe(${r.id})" title="编辑">&#9998;</button>
+              <button class="btn btn-icon btn-danger" onclick="event.stopPropagation();deleteRecipe(${r.id})" title="删除">&#10005;</button>
+            </div>
+            <div class="recipe-title">${esc(r.title)}</div>
+            <div class="recipe-meta">
+              ${r.difficulty ? `<span class="tag ${r.difficulty === '简单' ? 'tag-easy' : r.difficulty === '中等' ? 'tag-medium' : 'tag-hard'}">${esc(r.difficulty)}</span>` : ''}
+              ${r.cook_time ? `<span>&#128340; ${esc(r.cook_time)}</span>` : ''}
+            </div>
+            <div class="recipe-steps-preview">
+              ${(r.steps || []).map(s => s.title || s.content).join(' → ')}
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+    }
+
+    async function viewRecipe(id) {
+      try {
+        const r = await api('/api/recipes/' + id);
+        const html = `
+          <div class="recipe-detail">
+            <div class="detail-header">
+              <div>
+                <div class="detail-title">${esc(r.title)}</div>
+                <div class="detail-meta">
+                  ${r.difficulty ? `<span class="tag ${r.difficulty === '简单' ? 'tag-easy' : r.difficulty === '中等' ? 'tag-medium' : 'tag-hard'}">${esc(r.difficulty)}</span>` : ''}
+                  ${r.cook_time ? `<span>&#128340; ${esc(r.cook_time)}</span>` : ''}
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-outline btn-sm" onclick="editRecipe(${r.id})">&#9998; 编辑</button>
+                <button class="btn btn-ghost btn-sm" onclick="switchPage('recipes')">&#8592; 返回</button>
+              </div>
+            </div>
+            ${r.ingredients && r.ingredients.length ? `
+              <div class="detail-section">
+                <h3>&#129367; 食材清单</h3>
+                <ul class="ingredients-list">
+                  ${r.ingredients.map(i => `<li>${esc(i)}</li>`).join('')}
+                </ul>
+              </div>` : ''}
+            ${r.steps && r.steps.length ? `
+              <div class="detail-section">
+                <h3>&#127859; 做法步骤</h3>
+                ${r.steps.map((s, i) => `
+                  <div class="step-item">
+                    <div class="step-number">${s.order || i + 1}</div>
+                    <div class="step-content">
+                      <div class="step-title">${esc(s.title || '')}</div>
+                      <div class="step-desc">${esc(s.content || '')}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>` : ''}
+            ${r.tips ? `
+              <div class="detail-section">
+                <h3>&#128161; 小贴士</h3>
+                <div class="tips-box">${esc(r.tips)}</div>
+              </div>` : ''}
+            ${r.source_url ? `
+              <div class="detail-section" style="font-size:13px;color:var(--text-muted)">
+                来源：<a href="${esc(r.source_url)}" target="_blank" style="color:var(--primary)">${esc(r.source_url)}</a>
+              </div>` : ''}
+          </div>`;
+        showPage('page-detail', html);
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteRecipe(id) {
+      if (!confirm('确定删除这个菜谱吗？')) return;
+      try {
+        await api('/api/recipes/' + id, { method: 'DELETE' });
+        toast('已删除', 'success');
+        loadRecipes();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- Edit Recipe ----
+    async function editRecipe(id) {
+      try {
+        editingRecipe = await api('/api/recipes/' + id);
+        const r = editingRecipe;
+        document.getElementById('recipeEditContent').innerHTML = `
+          <div class="input-group"><label>菜名</label><input type="text" id="editTitle" value="${esc(r.title)}"></div>
+          <div class="row">
+            <div class="input-group"><label>难度</label>
+              <select id="editDifficulty">
+                <option value="简单" ${r.difficulty==='简单'?'selected':''}>简单</option>
+                <option value="中等" ${r.difficulty==='中等'?'selected':''}>中等</option>
+                <option value="困难" ${r.difficulty==='困难'?'selected':''}>困难</option>
+              </select>
+            </div>
+            <div class="input-group"><label>烹饪时间</label><input type="text" id="editCookTime" value="${esc(r.cook_time)}"></div>
+          </div>
+          <div class="input-group"><label>食材（每行一个）</label>
+            <textarea id="editIngredients" rows="5">${(r.ingredients||[]).join('\n')}</textarea>
+          </div>
+          <div class="input-group"><label>步骤（JSON格式）</label>
+            <textarea id="editSteps" rows="8">${JSON.stringify(r.steps||[], null, 2)}</textarea>
+          </div>
+          <div class="input-group"><label>小贴士</label>
+            <textarea id="editTips" rows="3">${esc(r.tips||'')}</textarea>
+          </div>`;
+        openModal('recipeEditModal');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function saveRecipeEdit() {
+      try {
+        const r = editingRecipe;
+        const title = document.getElementById('editTitle').value.trim();
+        if (!title) return toast('菜名不能为空', 'error');
+        const ingredients = document.getElementById('editIngredients').value.split('\n').filter(l => l.trim());
+        let steps;
+        try { steps = JSON.parse(document.getElementById('editSteps').value); } catch { return toast('步骤格式错误，请检查JSON', 'error'); }
+        await api('/api/recipes/' + r.id, {
+          method: 'PUT',
+          body: {
+            title,
+            source_url: r.source_url, source_text: r.source_text,
+            template_id: r.template_id, ingredients, steps,
+            tips: document.getElementById('editTips').value,
+            difficulty: document.getElementById('editDifficulty').value,
+            cook_time: document.getElementById('editCookTime').value,
+            image_url: r.image_url || ''
+          }
+        });
+        closeModal('recipeEditModal');
+        toast('已保存', 'success');
+        loadRecipes();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- Import / Parse ----
+    function showImportModal() {
+      switchPage('import');
+    }
+
+    async function loadTemplateOptions() {
+      try {
+        templates = await api('/api/templates');
+        const select = document.getElementById('importTemplate');
+        select.innerHTML = '<option value="">默认模板</option>' +
+          templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+      } catch (e) {}
+    }
+
+    async function parseContent() {
+      const url = document.getElementById('importUrl').value.trim();
+      const text = document.getElementById('importText').value.trim();
+      const template_id = document.getElementById('importTemplate').value;
+
+      if (!url && !text) return toast('请输入链接或文本', 'error');
+
+      const btn = document.getElementById('parseBtn');
+      btn.disabled = true;
+      btn.textContent = 'AI 解析中...';
+
+      try {
+        parsedRecipe = await api('/api/parse', {
+          method: 'POST',
+          body: { url: url || undefined, text: text || undefined, template_id: template_id || undefined }
+        });
+        renderParsedRecipe();
+        openModal('importResultModal');
+      } catch (e) {
+        toast(e.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'AI 智能解析';
+      }
+    }
+
+    function renderParsedRecipe() {
+      const r = parsedRecipe;
+      if (!r) return;
+      document.getElementById('importResultContent').innerHTML = `
+        <div class="input-group"><label>菜名</label><input type="text" id="parsedTitle" value="${esc(r.title || '')}"></div>
+        <div class="row">
+          <div class="input-group"><label>难度</label>
+            <select id="parsedDifficulty">
+              <option value="简单" ${r.difficulty==='简单'?'selected':''}>简单</option>
+              <option value="中等" ${r.difficulty==='中等'?'selected':''}>中等</option>
+              <option value="困难" ${r.difficulty==='困难'?'selected':''}>困难</option>
+            </select>
+          </div>
+          <div class="input-group"><label>烹饪时间</label><input type="text" id="parsedCookTime" value="${esc(r.cook_time || '')}"></div>
+        </div>
+        <div class="input-group"><label>食材（每行一个）</label>
+          <textarea id="parsedIngredients" rows="5">${(r.ingredients||[]).join('\n')}</textarea>
+        </div>
+        <div class="input-group"><label>步骤</label>
+          <div style="max-height:300px;overflow-y:auto;">
+          ${(r.steps||[]).map((s, i) => `
+            <div class="step-item" style="padding:8px 0;">
+              <div class="step-number" style="width:24px;height:24px;font-size:12px;">${s.order || i+1}</div>
+              <div class="step-content">
+                <input type="text" class="parsed-step-title" value="${esc(s.title||'')}" style="width:100%;padding:4px 8px;border:1px solid var(--border);border-radius:4px;margin-bottom:4px;font-weight:600;" placeholder="步骤标题">
+                <textarea class="parsed-step-content" style="width:100%;padding:4px 8px;border:1px solid var(--border);border-radius:4px;min-height:40px;resize:vertical;" placeholder="详细描述">${esc(s.content||'')}</textarea>
+              </div>
+            </div>
+          `).join('')}
+          </div>
+        </div>
+        <div class="input-group"><label>小贴士</label>
+          <textarea id="parsedTips" rows="3">${esc(r.tips || '')}</textarea>
+        </div>`;
+    }
+
+    async function saveParsedRecipe() {
+      try {
+        const title = document.getElementById('parsedTitle').value.trim();
+        if (!title) return toast('菜名不能为空', 'error');
+
+        const ingredients = document.getElementById('parsedIngredients').value.split('\n').filter(l => l.trim());
+        const stepTitles = document.querySelectorAll('.parsed-step-title');
+        const stepContents = document.querySelectorAll('.parsed-step-content');
+        const steps = [];
+        stepTitles.forEach((el, i) => {
+          steps.push({ order: i + 1, title: el.value, content: stepContents[i]?.value || '' });
+        });
+
+        await api('/api/recipes', {
+          method: 'POST',
+          body: {
+            title,
+            source_url: parsedRecipe.source_url || '',
+            source_text: parsedRecipe.source_text || '',
+            template_id: parsedRecipe.template_id || null,
+            ingredients,
+            steps,
+            tips: document.getElementById('parsedTips').value,
+            difficulty: document.getElementById('parsedDifficulty').value,
+            cook_time: document.getElementById('parsedCookTime').value,
+            image_url: ''
+          }
+        });
+
+        closeModal('importResultModal');
+        toast('菜谱已保存', 'success');
+        document.getElementById('importUrl').value = '';
+        document.getElementById('importText').value = '';
+        parsedRecipe = null;
+        switchPage('recipes');
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- Templates ----
+    async function loadTemplates() {
+      try {
+        templates = await api('/api/templates');
+        renderTemplates();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    function renderTemplates() {
+      const container = document.getElementById('templateList');
+      if (!templates.length) {
+        container.innerHTML = '<div class="empty-state"><h3>还没有模板</h3><p>创建一个模板来定制菜谱结构</p></div>';
+        return;
+      }
+      container.innerHTML = templates.map(t => `
+        <div class="card template-card">
+          <div>
+            <div class="template-name">${esc(t.name)}</div>
+            <div class="template-steps">
+              ${(t.steps||[]).map(s => `<span class="step-chip">${esc(s)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="template-actions">
+            <button class="btn btn-ghost btn-sm" onclick="editTemplate(${t.id})">&#9998;</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteTemplate(${t.id})">&#10005;</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function showTemplateModal(id) {
+      editingTemplateId = id || null;
+      document.getElementById('templateModalTitle').textContent = id ? '编辑模板' : '新建模板';
+
+      if (id) {
+        const t = templates.find(t => t.id === id);
+        if (t) {
+          document.getElementById('templateName').value = t.name;
+          renderTemplateStepsEdit(t.steps);
+        }
+      } else {
+        document.getElementById('templateName').value = '';
+        renderTemplateStepsEdit(['']);
+      }
+      openModal('templateModal');
+    }
+
+    function renderTemplateStepsEdit(steps) {
+      document.getElementById('templateStepsEdit').innerHTML = steps.map((s, i) => `
+        <div class="step-edit-item">
+          <span style="color:var(--text-muted);font-size:13px;width:20px;">${i+1}</span>
+          <input type="text" class="template-step-input" value="${esc(s)}" placeholder="步骤名称">
+          <button class="btn btn-icon btn-danger btn-sm" onclick="removeTemplateStep(${i})">&#10005;</button>
+        </div>
+      `).join('');
+    }
+
+    function addTemplateStep() {
+      const inputs = document.querySelectorAll('.template-step-input');
+      const steps = Array.from(inputs).map(i => i.value);
+      steps.push('');
+      renderTemplateStepsEdit(steps);
+    }
+
+    function removeTemplateStep(index) {
+      const inputs = document.querySelectorAll('.template-step-input');
+      const steps = Array.from(inputs).map(i => i.value);
+      steps.splice(index, 1);
+      if (!steps.length) steps.push('');
+      renderTemplateStepsEdit(steps);
+    }
+
+    async function editTemplate(id) {
+      showTemplateModal(id);
+    }
+
+    async function saveTemplate() {
+      const name = document.getElementById('templateName').value.trim();
+      if (!name) return toast('模板名称不能为空', 'error');
+
+      const inputs = document.querySelectorAll('.template-step-input');
+      const steps = Array.from(inputs).map(i => i.value).filter(s => s.trim());
+      if (!steps.length) return toast('至少需要一个步骤', 'error');
+
+      try {
+        if (editingTemplateId) {
+          await api('/api/templates/' + editingTemplateId, { method: 'PUT', body: { name, steps } });
+        } else {
+          await api('/api/templates', { method: 'POST', body: { name, steps } });
+        }
+        closeModal('templateModal');
+        toast('模板已保存', 'success');
+        loadTemplates();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    async function deleteTemplate(id) {
+      if (!confirm('确定删除这个模板吗？')) return;
+      try {
+        await api('/api/templates/' + id, { method: 'DELETE' });
+        toast('已删除', 'success');
+        loadTemplates();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- Settings ----
+    async function loadSettings() {
+      try {
+        const s = await api('/api/settings');
+        document.getElementById('settingApiKey').value = '';
+        document.getElementById('settingApiKey').placeholder = s.openai_api_key_display || 'sk-...';
+        document.getElementById('settingBaseUrl').value = s.openai_base_url || '';
+        document.getElementById('settingModel').value = s.openai_model || '';
+      } catch (e) {}
+    }
+
+    async function saveSettings() {
+      try {
+        const body = {};
+        const apiKey = document.getElementById('settingApiKey').value.trim();
+        const baseUrl = document.getElementById('settingBaseUrl').value.trim();
+        const model = document.getElementById('settingModel').value.trim();
+        if (apiKey) body.openai_api_key = apiKey;
+        if (baseUrl !== undefined) body.openai_base_url = baseUrl;
+        if (model !== undefined) body.openai_model = model;
+        await api('/api/settings', { method: 'POST', body });
+        toast('设置已保存', 'success');
+        loadSettings();
+      } catch (e) { toast(e.message, 'error'); }
+    }
+
+    // ---- Modal helpers ----
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    // Close modal on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', e => {
+        if (e.target === overlay) overlay.classList.remove('active');
+      });
+    });
+
+    // ---- Utility ----
+    function esc(str) {
+      if (!str) return '';
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    // ---- Init ----
+    loadRecipes();
+  </script>
+</body>
+</html>

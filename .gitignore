@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# SQLite database & WAL files
+# Logs
+*.log
+npm-debug.log*
+
+# Environment & secrets
+.env
+.env.*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# JoyCode workspace
+.joycode/
+
+# Build / dist (if added later)
+dist/
+build/
